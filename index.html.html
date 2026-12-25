@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>宗门市井录 · 网页修仙经济模拟原型</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #171d28;
+      --panel-2: #1e2635;
+      --border: #2d384d;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #e5b55d;
+      --good: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --info: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { font-size: 18px; font-weight: 700; color: var(--accent); }
+    .stats-bar { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; }
+    .stat strong { color: var(--accent); }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #3a2d14; border-color: var(--accent); color: #ffd98e; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 310px 1fr 330px;
+      gap: 12px;
+      padding: 12px;
+      max-width: 1560px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1120px) {
+      .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .layout > section:last-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 680px) {
+      .layout { grid-template-columns: 1fr; padding: 8px; }
+      .layout > section:last-child { grid-column: auto; }
+      header { position: static; }
+      .stats-bar { gap: 8px; }
+      button { min-height: 40px; font-size: 13px; }
+      .card { overflow-x: auto; }
+      table { min-width: 560px; }
+      .log-box { height: 300px; }
+    }
+    input[type="range"] { min-height: 30px; touch-action: pan-y; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .slider-row { margin-bottom: 10px; font-size: 12px; }
+    .slider-row label { display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--muted); }
+    .slider-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 6px 5px; border-bottom: 1px solid #222b3c; text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .pill {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .up { color: var(--good); }
+    .down { color: var(--bad); }
+    .log-box {
+      height: 460px;
+      overflow-y: auto;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .log-item {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border-left: 3px solid var(--info);
+    }
+    .log-item.warn { border-left-color: var(--warn); }
+    .log-item.good { border-left-color: var(--good); }
+    .log-item.bad { border-left-color: var(--bad); }
+    .log-tick { color: var(--muted); font-size: 11px; margin-right: 6px; }
+    .mini-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 12px; }
+    .kpi { background: var(--panel-2); padding: 8px; border-radius: 8px; }
+    .kpi .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    textarea {
+      width: 100%;
+      height: 70px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 6px;
+      margin-top: 6px;
+    }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">宗门市井录 <span style="font-size:12px;color:var(--muted);font-weight:400;">自主 AI × 市场调控原型</span></div>
+    <div class="stats-bar">
+      <div class="stat">时间: <strong id="ui-tick">0</strong> 旬</div>
+      <div class="stat">宗门: <strong id="ui-sect-lv">Lv.1 草庐</strong></div>
+      <div class="stat">国库: <strong id="ui-treasury">0</strong> 灵石</div>
+      <div class="stat">人口: <strong id="ui-pop">0/12</strong></div>
+      <div class="stat">商队倒计时: <strong id="ui-caravan">0</strong></div>
+    </div>
+    <div class="controls">
+      <button id="btn-pause" class="primary">暂停</button>
+      <button id="btn-speed">速度: 1x</button>
+      <button id="btn-recruit">招募弟子 (120)</button>
+      <button id="btn-upgrade">升级宗门</button>
+      <button id="btn-save">导出存档</button>
+      <button id="btn-load">导入存档</button>
+      <button id="btn-reset">重置</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左栏：调控与建筑 -->
+    <section>
+      <div class="card">
+        <h2>宏观调控（市场杠杆）</h2>
+        <div class="slider-row">
+          <label><span>交易税率</span><span id="lbl-tax">8%</span></label>
+          <input id="rng-tax" type="range" min="0" max="40" step="1" value="8" />
+        </div>
+        <div class="slider-row">
+          <label><span>旅馆定价（负值＝补贴）</span><span id="lbl-inn">12</span></label>
+          <input id="rng-inn" type="range" min="-20" max="60" step="2" value="12" />
+        </div>
+        <div class="slider-row">
+          <label><span>矿洞使用费</span><span id="lbl-ore">6</span></label>
+          <input id="rng-ore" type="range" min="-15" max="40" step="1" value="6" />
+        </div>
+        <div class="slider-row">
+          <label><span>炼丹房补贴（正值＝贴钱）</span><span id="lbl-sub">15</span></label>
+          <input id="rng-sub" type="range" min="0" max="80" step="5" value="15" />
+        </div>
+        <div class="hint">提示：炼丹前期易亏钱，适度补贴可引导小弟入行；税率过高会抑制交易。</div>
+      </div>
+
+      <div class="card">
+        <h2>宗门概览</h2>
+        <div class="mini-grid">
+          <div class="kpi"><div style="color:var(--muted)">本旬税收</div><div class="v" id="kpi-tax">0</div></div>
+          <div class="kpi"><div style="color:var(--muted)">本旬租金</div><div class="v" id="kpi-rent">0</div></div>
+          <div class="kpi"><div style="color:var(--muted)">炼气及以上</div><div class="v" id="kpi-cult">0</div></div>
+          <div class="kpi"><div style="color:var(--muted)">负债抵债中</div><div class="v" id="kpi-debt">0</div></div>
+        </div>
+        <div class="hint" id="ui-upgrade-req" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>存档 JSON</h2>
+        <textarea id="io-box" placeholder="点击“导出存档”生成 JSON，或粘贴 JSON 后点击“导入存档”。"></textarea>
+      </div>
+    </section>
+
+    <!-- 中栏：市场行情与小弟生态 -->
+    <section>
+      <div class="card">
+        <h2>市场行情（供需驱动 + 涨跌停）</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>物资</th>
+              <th>现价</th>
+              <th>基准</th>
+              <th>供 / 需</th>
+              <th>走势</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-market"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>小弟众生相（自主 AI）</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>姓名</th>
+              <th>性格</th>
+              <th>境界</th>
+              <th>灵石</th>
+              <th>饱/体</th>
+              <th>当前行为</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-disciples"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 右栏：日志 -->
+    <section>
+      <div class="card">
+        <h2>宗门日志</h2>
+        <div class="log-box" id="log-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "zongmen_shijing_save_v2";
+    let nextDiscipleId = 1;
+    const REALMS = ["凡人", "炼气", "筑基", "金丹"];
+    const SUB_REALMS = ["初期", "中期", "后期", "巅峰"];
+    const NAMES = ["林凡", "苏婉儿", "韩立", "叶倾城", "王麻子", "赵灵", "陈平安", "慕容雪", "陆长生", "沈清秋", "顾渊", "唐糖", "周通", "白芷", "温客", "洛璃"];
+    const PERSONAS = [
+      { id: "greedy", label: "贪财", revMul: 1.35, cultMul: 0.75, riskMul: 1.15 },
+      { id: "steady", label: "稳健", revMul: 1.0, cultMul: 1.05, riskMul: 0.65 },
+      { id: "gambler", label: "赌狗", revMul: 1.1, cultMul: 0.95, riskMul: 1.6 },
+      { id: "diligent", label: "卷王", revMul: 1.0, cultMul: 1.4, riskMul: 1.0 }
+    ];
+
+    const SECT_LEVELS = [
+      { lv: 1, name: "草庐", cap: 12, cost: 0, needCult: 0, needCore: 0 },
+      { lv: 2, name: "山门", cap: 24, cost: 1800, needCult: 1, needCore: 0 },
+      { lv: 3, name: "洞府", cap: 45, cost: 9000, needCult: 5, needCore: 1 },
+      { lv: 4, name: "仙城", cap: 80, cost: 42000, needCult: 12, needCore: 4 }
+    ];
+
+    const ITEMS = {
+      food: { name: "灵膳/窝头", base: 18 },
+      herb: { name: "灵草", base: 14 },
+      ore: { name: "玄铁矿", base: 20 },
+      pill: { name: "聚气丹", base: 75 }
+    };
+
+    let paused = false;
+    let speed = 1;
+    let tickTimer = null;
+    let state = null;
+
+    function rand(a, b) { return a + Math.random() * (b - a); }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    }
+    function canUpgrade() {
+      const next = SECT_LEVELS[state.sectLv];
+      if (!next) return false;
+      const cult = state.disciples.filter(d => d.realm >= 1).length;
+      const core = state.disciples.filter(d => d.realm >= 2).length;
+      return state.treasury >= next.cost && cult >= next.needCult && core >= next.needCore;
+    }
+    function normalizeSave(raw) {
+      if (!raw || typeof raw !== "object" || !Array.isArray(raw.disciples) || !raw.market || typeof raw.market !== "object") throw new Error("存档结构不完整");
+      for (const key of Object.keys(ITEMS)) if (!raw.market[key] || typeof raw.market[key] !== "object") throw new Error(`市场数据缺失：${key}`);
+      const num = (v, fallback, min=0, max=1e9) => Number.isFinite(Number(v)) ? clamp(Number(v), min, max) : fallback;
+      const market = {};
+      for (const [k, cfg] of Object.entries(ITEMS)) {
+        const old = raw.market[k] || {};
+        market[k] = { price:num(old.price,cfg.base,0.1,cfg.base*10), supply:num(old.supply,10,0,1e7), demand:num(old.demand,10,0,1e7), history:Array.isArray(old.history) ? old.history.filter(Number.isFinite).slice(-24).map(v=>num(v,cfg.base,0.1,cfg.base*10)) : Array(24).fill(cfg.base) };
+        if (!market[k].history.length) market[k].history = Array(24).fill(market[k].price);
+      }
+      const disciples = raw.disciples.map((d,i) => {
+        if (!d || typeof d !== "object") throw new Error("弟子数据无效");
+        const realm = Math.floor(num(d.realm,0,0,REALMS.length-1));
+        const sub = Math.floor(num(d.sub,0,0,3));
+        const talent = d.talent && typeof d.talent === "object" ? d.talent : {};
+        return { ...d, id:String(d.id || `d_import_${i+1}`), name:String(d.name || `无名弟子${i+1}`).slice(0,30), persona:PERSONAS.some(x=>x.id===d.persona)?d.persona:"steady", realm, sub,
+          exp:num(d.exp,0,0,1e9), expNeed:num(d.expNeed,100,1,1e12), failStreak:Math.floor(num(d.failStreak,0,0,100)), stones:num(d.stones,0,0,1e12), debt:num(d.debt,0,0,1e12), hunger:num(d.hunger,70,0,100), stamina:num(d.stamina,70,0,100), pillCd:Math.floor(num(d.pillCd,0,0,10000)), alchemyExp:num(d.alchemyExp,0,0,200), talent:{herb:num(talent.herb,1,0.1,3),ore:num(talent.ore,1,0.1,3),cook:num(talent.cook,1,0.1,3),pill:num(talent.pill,1,0.1,3),cult:num(talent.cult,1,0.1,3)}, inv:{food:0,herb:0,ore:0,pill:0,...(d.inv||{})} };
+      });
+      const maxId = disciples.reduce((m,d)=>Math.max(m, Number(String(d.id).replace(/^d_/,""))||0),0);
+      return { version:2, nextDiscipleId:Math.max(num(raw.nextDiscipleId,maxId+1,1,1e9),maxId+1), tick:Math.floor(num(raw.tick,0,0,1e12)), sectLv:Math.floor(num(raw.sectLv,1,1,SECT_LEVELS.length)), treasury:num(raw.treasury,1200,0,1e15), taxRate:num(raw.taxRate,.08,0,.4), innFee:num(raw.innFee,12,-20,60), oreFee:num(raw.oreFee,6,-15,40), alchemySub:num(raw.alchemySub,15,0,80), caravanIn:Math.floor(num(raw.caravanIn,30,1,30)), periodTax:num(raw.periodTax,0,0,1e12), periodRent:num(raw.periodRent,0,0,1e12), market, disciples, logs:Array.isArray(raw.logs)?raw.logs.slice(0,90).map(l=>({tick:Math.floor(num(l.tick,0,0,1e12)),type:["good","warn","bad"].includes(l.type)?l.type:"",text:String(l.text||"").slice(0,500)})):[ ] };
+    }
+    function saveGame() {
+      try { state.version=2; state.nextDiscipleId=nextDiscipleId; localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (err) { addLog("warn", "自动存档失败：浏览器存储空间可能不足。"); }
+    }
+
+    function createDisciple(idx) {
+      const p = PERSONAS[Math.floor(Math.random() * PERSONAS.length)];
+      const serial = Number.isInteger(idx) && idx > 0 ? idx : nextDiscipleId;
+      nextDiscipleId = Math.max(nextDiscipleId, serial + 1);
+      const name = NAMES[(serial - 1) % NAMES.length] + (serial > NAMES.length ? `·${Math.floor((serial - 1) / NAMES.length) + 1}` : "");
+      return {
+        id: "d_" + serial,
+        name,
+        persona: p.id,
+        realm: 0,
+        sub: 0,
+        exp: 0,
+        expNeed: 100,
+        failStreak: 0,
+        stones: Math.round(rand(80, 180)),
+        debt: 0,
+        hunger: Math.round(rand(65, 95)),
+        stamina: Math.round(rand(70, 100)),
+        pillCd: 0,
+        alchemyExp: Math.round(rand(0, 25)),
+        talent: {
+          herb: rand(0.85, 1.35),
+          ore: rand(0.85, 1.35),
+          cook: rand(0.85, 1.35),
+          pill: rand(0.8, 1.4),
+          cult: rand(0.85, 1.35)
+        },
+        job: "gather_herb",
+        inv: { food: 1, herb: 0, ore: 0, pill: 0 }
+      };
+    }
+
+    function freshState() {
+      const market = {};
+      for (const [k, v] of Object.entries(ITEMS)) {
+        market[k] = { price: v.base, supply: 10, demand: 10, history: Array(24).fill(v.base) };
+      }
+      const disciples = Array.from({ length: 8 }, (_, i) => createDisciple(i + 1));
+      return {
+        version: 2,
+        nextDiscipleId,
+        tick: 0,
+        sectLv: 1,
+        treasury: 1200,
+        taxRate: 0.08,
+        innFee: 12,
+        oreFee: 6,
+        alchemySub: 15,
+        caravanIn: 30,
+        periodTax: 0,
+        periodRent: 0,
+        market,
+        disciples,
+        logs: [{ tick: 0, type: "good", text: "宗门初立，小弟们开始各自谋生。调节税率与定价看看生态变化吧！" }]
+      };
+    }
+
+    function addLog(type, text) {
+      state.logs.unshift({ tick: state.tick, type, text });
+      if (state.logs.length > 90) state.logs.pop();
+    }
+
+    function personaObj(id) {
+      return PERSONAS.find(x => x.id === id) || PERSONAS[1];
+    }
+
+    function stepAI(d) {
+      const p = personaObj(d.persona);
+      d.pillCd = Math.max(0, d.pillCd - 1);
+
+      // 消耗日常饱食/体力
+      d.hunger = clamp(d.hunger - (d.job === "rest_inn" ? 2 : 5), 0, 100);
+      d.stamina = clamp(d.stamina - (d.job === "rest_inn" ? -28 : 9), 0, 100);
+
+      // 欠债抵债兜底
+      if (d.debt > 0) {
+        d.job = "work_debt";
+        const pay = Math.min(12, d.debt);
+        d.debt = Math.max(0, d.debt - pay);
+        state.treasury += pay;
+        // 短工收入一部分还债，另一部分用于最低生存保障。
+        d.hunger = clamp(d.hunger + 12, 0, 100);
+        d.stamina = clamp(d.stamina + 5, 0, 100);
+        if (d.debt === 0) addLog("good", `${d.name} 还清了宗门欠债，重新恢复自由。`);
+        return;
+      }
+
+      // 饥饿熔断：优先买粮吃
+      if (d.hunger < 30) {
+        const foodPrice = state.market.food.price;
+        const tax = foodPrice * state.taxRate;
+        const cost = foodPrice + tax;
+        state.market.food.demand += 1;
+        if (d.stones >= cost && state.market.food.supply > 0) {
+          d.stones -= cost;
+          state.treasury += tax;
+          state.market.food.supply -= 1;
+          d.hunger = clamp(d.hunger + 45, 0, 100);
+          d.job = "eat";
+          return;
+        } else {
+          // 买不起或市场缺货：宗门提供一次性救济，避免弟子永久饥饿死锁。
+          const aid = Math.min(30, state.treasury);
+          state.treasury -= aid;
+          d.debt = Math.min(300, d.debt + Math.max(20, cost - d.stones));
+          d.hunger = clamp(d.hunger + 30, 0, 100);
+          d.job = "work_debt";
+          if (aid > 0) addLog("warn", `${d.name} 获得宗门救济并开始短工还债。`);
+          else addLog("warn", `${d.name} 粮食短缺，靠短工与露宿维持生计。`);
+          return;
+        }
+      }
+
+      // 体力熔断：对比旅馆与露宿
+      if (d.stamina < 25) {
+        const fee = state.innFee;
+        const subsidy = fee < 0 ? Math.min(-fee, state.treasury) : 0;
+        const payable = Math.max(0, fee);
+        if ((fee < 0 && state.treasury >= subsidy) || (d.stones >= payable && fee < 35)) {
+          d.stones = Math.max(0, d.stones - payable) + subsidy;
+          state.treasury += payable - subsidy;
+          state.periodRent += payable - subsidy;
+          d.stamina = clamp(d.stamina + 45, 0, 100);
+          d.job = "rest_inn";
+          return;
+        } else {
+          d.stamina = clamp(d.stamina + 18, 0, 100);
+          d.job = "camp";
+          return;
+        }
+      }
+
+      // 效用打分选择行为
+      const m = state.market;
+      const pillSuccess = clamp(0.25 + d.alchemyExp / 220, 0.2, 0.92);
+      const candidates = [
+        {
+          job: "gather_herb",
+          score: (m.herb.price * 1.4 * (1 - state.taxRate) * d.talent.herb) * p.revMul + rand(-4, 4)
+        },
+        {
+          job: "gather_ore",
+          score: ((m.ore.price * 1.35 * (1 - state.taxRate) - state.oreFee) * d.talent.ore) * p.revMul + rand(-4, 4)
+        },
+        {
+          job: "cook_food",
+          score: ((m.food.price * (1 - state.taxRate) - m.herb.price * 0.7) * d.talent.cook) * p.revMul + rand(-4, 4)
+        },
+        {
+          job: "craft_pill",
+          score: ((m.pill.price * pillSuccess * (1 - state.taxRate) - (m.herb.price + m.ore.price) * 0.8 + state.alchemySub) * d.talent.pill) * p.revMul + rand(-6, 6)
+        },
+        {
+          job: "cultivate",
+          score: (16 + d.realm * 8) * d.talent.cult * p.cultMul + rand(-4, 4)
+        }
+      ];
+      candidates.sort((a, b) => b.score - a.score);
+      const chosen = candidates[0].job;
+      d.job = chosen;
+
+      if (chosen === "gather_herb") {
+        const gross = m.herb.price * 1.4 * d.talent.herb;
+        const tax = gross * state.taxRate;
+        d.stones += gross - tax;
+        state.treasury += tax;
+        state.periodTax += tax;
+        m.herb.supply = Math.min(10000, m.herb.supply + 1.4);
+      } else if (chosen === "gather_ore") {
+        const gross = m.ore.price * 1.35 * d.talent.ore;
+        const tax = gross * state.taxRate;
+        const fee = state.oreFee;
+        const subsidy = fee < 0 ? Math.min(-fee, state.treasury) : 0;
+        const payable = Math.max(0, fee);
+        d.stones = Math.max(0, d.stones + gross - tax - payable) + subsidy;
+        state.treasury += tax + payable - subsidy;
+        state.periodTax += tax;
+        state.periodRent += payable - subsidy;
+        m.ore.supply = Math.min(10000, m.ore.supply + 1.35);
+      } else if (chosen === "cook_food") {
+        const ingredientCost = m.herb.price * 0.7;
+        if (m.herb.supply >= 0.7 && d.stones >= ingredientCost) {
+          d.stones -= ingredientCost;
+          m.herb.demand += 0.7;
+          m.herb.supply -= 0.7;
+          const gross = m.food.price * d.talent.cook;
+          const tax = gross * state.taxRate;
+          d.stones += gross - tax;
+          state.treasury += tax;
+          state.periodTax += tax;
+          m.food.supply = Math.min(10000, m.food.supply + 1.1);
+        } else {
+          d.job = "gather_herb";
+          m.herb.supply += 1;
+        }
+      } else if (chosen === "craft_pill") {
+        const herbCost = m.herb.price * 0.8;
+        const oreCost = m.ore.price * 0.35;
+        const inputCost = herbCost + oreCost;
+        if (m.herb.supply < 0.8 || m.ore.supply < 0.35 || d.stones < inputCost) {
+          d.job = "gather_herb";
+          m.herb.supply += 0.5;
+        } else {
+          d.stones -= inputCost;
+          m.herb.supply -= 0.8; m.herb.demand += 0.8;
+          m.ore.supply -= 0.35; m.ore.demand += 0.35;
+          const sub = Math.min(state.treasury, state.alchemySub);
+          if (Math.random() < pillSuccess) {
+            state.treasury -= sub;
+          d.alchemyExp = Math.min(200, d.alchemyExp + 8);
+          const gross = m.pill.price * (0.85 + d.alchemyExp / 500);
+          const tax = gross * state.taxRate;
+          d.stones += gross - tax + sub;
+          state.treasury += tax;
+          state.periodTax += tax;
+          m.pill.supply = Math.min(10000, m.pill.supply + 1);
+          } else {
+            state.treasury -= sub;
+            d.alchemyExp = Math.min(200, d.alchemyExp + 3);
+            if (Math.random() < 0.25) addLog("bad", `${d.name} 炼丹炸炉，损失了原料与补贴成本。`);
+          }
+        }
+      } else {
+        d.exp += (18 + d.realm * 10) * d.talent.cult;
+      }
+
+      // 吐纳与丹药辅助突破
+      d.exp += (5 + d.realm * 3) * d.talent.cult;
+      if (d.exp >= d.expNeed * 0.85 && d.pillCd === 0 && d.stones >= m.pill.price * 1.1 && m.pill.supply > 0) {
+        const tax = m.pill.price * state.taxRate;
+        d.stones -= m.pill.price + tax;
+        state.treasury += tax;
+        state.periodTax += tax;
+        m.pill.demand += 1;
+        m.pill.supply -= 1;
+        d.exp += d.expNeed * 0.35;
+        d.pillCd = 15;
+      }
+
+      // 突破判定（含失败保底）
+      if (d.exp >= d.expNeed && !(d.realm === REALMS.length - 1 && d.sub === 3)) {
+        const baseProb = [0.85, 0.62, 0.42, 0.25][d.realm] - d.sub * 0.08;
+        const prob = clamp(baseProb + d.failStreak * 0.08, 0.08, 0.96);
+        if (Math.random() < prob) {
+          d.exp = 0;
+          d.failStreak = 0;
+          d.sub += 1;
+          if (d.sub >= 4) {
+            d.sub = 0;
+            d.realm = Math.min(REALMS.length - 1, d.realm + 1);
+            addLog("good", `【喜报】${d.name} 破境踏入 ${REALMS[d.realm]} 期！`);
+          }
+          d.expNeed = Math.round(100 * Math.pow(1.65, d.realm * 4 + d.sub));
+          if (d.realm === REALMS.length - 1 && d.sub === 3) { d.exp = 0; addLog("good", `${d.name} 已达当前原型最高境界，转入巩固修为。`); }
+        } else {
+          d.failStreak += 1;
+          d.exp *= 0.72;
+          if (d.failStreak >= 3) addLog("warn", `${d.name} 突破受挫（保底+${d.failStreak * 8}%）。`);
+        }
+      }
+    }
+
+    function updateMarket() {
+      for (const [k, item] of Object.entries(state.market)) {
+        const base = ITEMS[k].base;
+        const ratio = (item.demand + 1.5) / (item.supply + 1.5);
+        const pull = base / Math.max(1, item.price);
+        let next = item.price * Math.exp(0.22 * Math.log(ratio) + 0.05 * Math.log(pull)) * rand(0.97, 1.03);
+        next = clamp(next, item.price * 0.82, item.price * 1.22);
+        next = clamp(next, base * 0.3, base * 4.2);
+        item.price = Number(next.toFixed(1));
+        item.history.push(item.price);
+        if (item.history.length > 24) item.history.shift();
+        // supply 是真实库存，不随时间凭空消失；demand 是滚动需求压力。
+        item.demand *= 0.45;
+      }
+    }
+
+    function stepCaravan() {
+      state.caravanIn -= 1;
+      if (state.caravanIn <= 0) {
+        state.caravanIn = 30;
+        const m = state.market;
+        const herbBought = Math.min(6, m.herb.supply);
+        const oreBought = Math.min(6, m.ore.supply);
+        const injection = Math.round(herbBought * m.herb.price + oreBought * m.ore.price);
+        m.herb.supply -= herbBought; m.herb.demand += herbBought;
+        m.ore.supply -= oreBought; m.ore.demand += oreBought;
+        // 商队付款进入参与生产者的收入池，宗门仅收取交易税，不凭空获得本金。
+        const tax = injection * state.taxRate;
+        state.treasury += tax;
+        state.periodTax += tax;
+        const producers = state.disciples.filter(d => ["gather_herb","gather_ore"].includes(d.job));
+        if (producers.length) producers.forEach(d => d.stones += (injection-tax)/producers.length);
+        addLog("good", `飞舟商队收购灵草 ${herbBought.toFixed(1)}、玄铁 ${oreBought.toFixed(1)}，成交 ${injection.toFixed(1)} 灵石，宗门税收 ${tax.toFixed(1)}。`);
+      }
+    }
+
+    function tick() {
+      state.tick += 1;
+      state.periodTax = 0;
+      state.periodRent = 0;
+      for (const d of state.disciples) stepAI(d);
+      stepCaravan();
+      if (state.tick % 3 === 0) updateMarket();
+      if (state.tick % 5 === 0) saveGame();
+      render();
+    }
+
+    function sparkline(hist) {
+      const w = 84, h = 22;
+      const min = Math.min(...hist), max = Math.max(...hist);
+      const span = Math.max(1, max - min);
+      const pts = hist.map((v, i) => {
+        const x = (i / (hist.length - 1)) * w;
+        const y = h - ((v - min) / span) * (h - 4) - 2;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      const color = hist[hist.length - 1] >= hist[0] ? "#4ade80" : "#f87171";
+      return `<svg width="${w}" height="${h}"><polyline fill="none" stroke="${color}" stroke-width="1.6" points="${pts}" /></svg>`;
+    }
+
+    function render() {
+      const lvCfg = SECT_LEVELS[state.sectLv - 1] || SECT_LEVELS[0];
+      const nextCfg = SECT_LEVELS[state.sectLv];
+      document.getElementById("ui-tick").textContent = state.tick;
+      document.getElementById("ui-sect-lv").textContent = `Lv.${lvCfg.lv} ${lvCfg.name}`;
+      document.getElementById("ui-treasury").textContent = Math.round(state.treasury);
+      document.getElementById("ui-pop").textContent = `${state.disciples.length}/${lvCfg.cap}`;
+      document.getElementById("ui-caravan").textContent = `${state.caravanIn} 旬`;
+
+      document.getElementById("lbl-tax").textContent = `${Math.round(state.taxRate * 100)}%`;
+      document.getElementById("lbl-inn").textContent = state.innFee;
+      document.getElementById("lbl-ore").textContent = state.oreFee;
+      document.getElementById("lbl-sub").textContent = state.alchemySub;
+
+      document.getElementById("kpi-tax").textContent = Math.round(state.periodTax);
+      document.getElementById("kpi-rent").textContent = Math.round(state.periodRent);
+      const cultCnt = state.disciples.filter(d => d.realm >= 1).length;
+      const coreCnt = state.disciples.filter(d => d.realm >= 2).length;
+      const debtCnt = state.disciples.filter(d => d.debt > 0).length;
+      document.getElementById("kpi-cult").textContent = cultCnt;
+      document.getElementById("kpi-debt").textContent = debtCnt;
+
+      const upBtn = document.getElementById("btn-upgrade");
+      if (!nextCfg) {
+        upBtn.disabled = true;
+        document.getElementById("ui-upgrade-req").textContent = "已达当前原型最高宗门等级。";
+      } else {
+        const ok = canUpgrade();
+        upBtn.disabled = !ok;
+        document.getElementById("ui-upgrade-req").textContent =
+          `升至 Lv.${nextCfg.lv} 需：${nextCfg.cost} 灵石、炼气≥${nextCfg.needCult}、筑基≥${nextCfg.needCore}`;
+      }
+      document.getElementById("btn-recruit").disabled = state.treasury < 120 || state.disciples.length >= lvCfg.cap;
+
+      const jobMap = {
+        gather_herb: "采灵草", gather_ore: "挖玄铁", cook_food: "做灵膳",
+        craft_pill: "炼聚气丹", cultivate: "吐纳修炼", rest_inn: "住旅馆",
+        camp: "野外露宿", eat: "进食", work_debt: "抵债短工"
+      };
+
+      document.getElementById("tbl-market").innerHTML = Object.entries(state.market).map(([k, it]) => {
+        const base = ITEMS[k].base;
+        const cls = it.price >= base ? "up" : "down";
+        return `<tr>
+          <td>${ITEMS[k].name}</td>
+          <td class="${cls}"><strong>${it.price}</strong></td>
+          <td>${base}</td>
+          <td>${it.supply.toFixed(1)} / ${it.demand.toFixed(1)}</td>
+          <td>${sparkline(it.history)}</td>
+        </tr>`;
+      }).join("");
+
+      document.getElementById("tbl-disciples").innerHTML = state.disciples.map(d => `<tr>
+        <td>${escapeHTML(d.name)}</td>
+        <td><span class="pill">${escapeHTML(personaObj(d.persona).label)}</span></td>
+        <td>${REALMS[d.realm]}·${SUB_REALMS[d.sub]}</td>
+        <td>${Math.round(d.stones)}${d.debt ? ` <span class="down">(-${d.debt})</span>` : ""}</td>
+        <td>${Math.round(d.hunger)}/${Math.round(d.stamina)}</td>
+        <td>${escapeHTML(jobMap[d.job] || d.job)}</td>
+      </tr>`).join("");
+
+      document.getElementById("log-box").innerHTML = state.logs.map(l =>
+        `<div class="log-item ${["good","warn","bad"].includes(l.type)?l.type:""}"><span class="log-tick">[${l.tick}旬]</span>${escapeHTML(l.text)}</div>`
+      ).join("");
+    }
+
+    function bindUI() {
+      const rngTax = document.getElementById("rng-tax");
+      const rngInn = document.getElementById("rng-inn");
+      const rngOre = document.getElementById("rng-ore");
+      const rngSub = document.getElementById("rng-sub");
+
+      const syncSliders = () => {
+        rngTax.value = Math.round(state.taxRate * 100);
+        rngInn.value = state.innFee;
+        rngOre.value = state.oreFee;
+        rngSub.value = state.alchemySub;
+      };
+
+      rngTax.oninput = () => { state.taxRate = Number(rngTax.value) / 100; render(); saveGame(); };
+      rngInn.oninput = () => { state.innFee = Number(rngInn.value); render(); saveGame(); };
+      rngOre.oninput = () => { state.oreFee = Number(rngOre.value); render(); saveGame(); };
+      rngSub.oninput = () => { state.alchemySub = Number(rngSub.value); render(); saveGame(); };
+
+      document.getElementById("btn-pause").onclick = (e) => {
+        paused = !paused;
+        e.target.textContent = paused ? "继续" : "暂停";
+      };
+      document.getElementById("btn-speed").onclick = (e) => {
+        speed = speed === 1 ? 3 : speed === 3 ? 8 : 1;
+        e.target.textContent = `速度: ${speed}x`;
+        restartLoop();
+      };
+      document.getElementById("btn-recruit").onclick = () => {
+        const lvCfg = SECT_LEVELS[state.sectLv - 1];
+        if (state.treasury < 120 || state.disciples.length >= lvCfg.cap) return;
+        state.treasury -= 120;
+        const d = createDisciple(nextDiscipleId);
+        state.disciples.push(d);
+        addLog("good", `宗门招募了新弟子 ${d.name}（${personaObj(d.persona).label}）。`);
+        saveGame(); render();
+      };
+      document.getElementById("btn-upgrade").onclick = () => {
+        const nextCfg = SECT_LEVELS[state.sectLv];
+        if (!nextCfg || !canUpgrade()) return;
+        state.treasury -= nextCfg.cost;
+        state.sectLv += 1;
+        addLog("good", `【宗门晋升】升级为 Lv.${nextCfg.lv} ${nextCfg.name}，人口上限提升至 ${nextCfg.cap}！`);
+        saveGame(); render();
+      };
+      document.getElementById("btn-save").onclick = () => {
+        saveGame();
+        document.getElementById("io-box").value = JSON.stringify(state, null, 2);
+      };
+      document.getElementById("btn-load").onclick = () => {
+        try {
+          const parsed = normalizeSave(JSON.parse(document.getElementById("io-box").value));
+          state = parsed;
+          nextDiscipleId = parsed.nextDiscipleId;
+          saveGame(); syncSliders();
+          addLog("good", "已导入并校验外部 JSON 存档。");
+          render();
+        } catch (err) {
+          alert(`存档导入失败：${err.message || "JSON 格式无效"}。当前游戏未被修改。`);
+        }
+      };
+      document.getElementById("btn-reset").onclick = () => {
+        localStorage.removeItem(STORAGE_KEY);
+        nextDiscipleId = 1;
+        state = freshState();
+        saveGame();
+        syncSliders();
+        render();
+      };
+
+      let saved = null;
+      try { saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("zongmen_shijing_save_v1"); }
+      catch (err) { console.warn("浏览器不允许读取本地存储：", err); }
+      if (saved) {
+        try {
+          state = normalizeSave(JSON.parse(saved)); nextDiscipleId = state.nextDiscipleId;
+          saveGame(); // 将旧版存档迁移到 v2 键
+        } catch (err) { console.warn("存档读取失败，已创建新存档：", err); nextDiscipleId=1; state = freshState(); saveGame(); }
+      } else {
+        nextDiscipleId=1; state = freshState(); saveGame();
+      }
+      syncSliders();
+      render();
+    }
+
+    function restartLoop() {
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(() => { if (!paused) tick(); }, Math.round(1000 / speed));
+    }
+
+    bindUI();
+    restartLoop();
+  </script>
+</body>
+</html>
