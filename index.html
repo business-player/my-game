@@ -174,7 +174,7 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
 </head>
 <body>
   <header>
-    <div class="brand">宗门市井录 <span style="font-size:12px;color:var(--muted);font-weight:400;">宗门经营 × 弟子 AI × 设施建设 · v18</span></div>
+    <div class="brand">宗门市井录 <span style="font-size:12px;color:var(--muted);font-weight:400;">宗门经营 × 弟子 AI × 设施建设 · v19</span></div>
     <div class="stats-bar">
       <div class="stat">时间: <strong id="ui-tick">0</strong></div>
       <div class="stat">宗门: <strong id="ui-sect-lv">Lv.1 草庐</strong></div>
@@ -1136,23 +1136,27 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
         if (!devMode && taps.length === 10 && taps[9] - taps[0] <= 5000) { devMode = true; pref("zm_dev","1"); showDev(); alert("开发者模式已开启。"); }
       });
       $("set-dev-off").onclick = () => { devMode = false; pref("zm_dev","0"); taps = []; showDev(); if (speed === 10) { speed = 1; $("btn-speed").textContent = "速度: 1x"; restartLoop(); } };
-      const bgm = new Audio(), tracks = []; let track = "", muted = pref("zm_mute") === "1";
-      const label = () => { $("set-track").textContent = tracks.length ? `当前：${track}（共${tracks.length}首）${muted ? "，已静音" : ""}` : "暂未找到音乐文件。"; $("set-mute").textContent = muted ? "取消静音" : "静音"; };
-      const pick = () => { if (!tracks.length) return; const rest = tracks.filter(t => t !== track), list = rest.length ? rest : tracks; track = list[Math.floor(Math.random() * list.length)]; bgm.src = track; label(); };
-      const play = () => { if (!muted && tracks.length && bgm.paused && !document.hidden) Promise.resolve(bgm.play()).catch(() => {}); };
+      const bgm = new Audio(), tracks = []; let track = "", status = "", muted = pref("zm_mute") === "1";
+      const label = () => { $("set-track").textContent = tracks.length ? `当前：${track}（共${tracks.length}首）${muted ? "，已静音" : status ? "，" + status : "，点一下页面开始播放"}` : "暂未找到音乐文件。"; $("set-mute").textContent = muted ? "取消静音" : "静音"; };
+      const pick = () => { if (!tracks.length) return; const rest = tracks.filter(t => t !== track), list = rest.length ? rest : tracks; track = list[Math.floor(Math.random() * list.length)]; status = ""; bgm.src = track; label(); };
+      const play = () => { if (!muted && tracks.length && bgm.paused && !document.hidden) Promise.resolve(bgm.play()).catch(e => { status = "播放被拒绝（" + e.name + "），请再点一次换一首"; label(); }); };
+      bgm.onplaying = () => { status = "播放中"; label(); };
+      bgm.onerror = () => { status = "无法读取文件（错误" + (bgm.error?.code || "?") + "）"; label(); };
       bgm.onended = () => { pick(); play(); };
-      $("set-next").onclick = () => { pick(); play(); };
+      $("set-next").onclick = () => { if (!tracks.length) { scan(); return; } pick(); play(); };
       $("set-mute").onclick = () => { muted = !muted; pref("zm_mute", muted ? "1" : "0"); if (muted) bgm.pause(); else play(); label(); };
       document.addEventListener("click", play); document.addEventListener("touchend", play);
       document.addEventListener("visibilitychange", () => { if (document.hidden) bgm.pause(); else play(); });
-      (async () => {
+      const scan = async () => {
+        tracks.length = 0;
         for (let i = 1; i <= 30; i++) {
           let hit = "";
-          for (const ext of ["mp3","m4a"]) { try { if ((await fetch(`bgm${i}.${ext}`, { method:"HEAD" })).ok) { hit = `bgm${i}.${ext}`; break; } } catch {} }
+          for (const ext of ["mp3","m4a"]) { try { const r = await fetch(`bgm${i}.${ext}`, { method:"HEAD", cache:"no-store" }), n = +r.headers?.get("content-length"); if (r.ok && !(n && n < 1000)) { hit = `bgm${i}.${ext}`; break; } } catch {} }
           if (!hit) break; tracks.push(hit);
         }
         pick(); label();
-      })();
+      };
+      scan();
       showDev(); showExport(); label();
     }
 
