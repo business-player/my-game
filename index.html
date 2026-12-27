@@ -169,11 +169,12 @@
 header{position:static!important}
 .top-nav{top:0!important}
 dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px}dialog#md::backdrop,dialog#dd::backdrop{background:#000a}
+.unit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:10px;margin:10px 0}.unit{border:2px solid var(--border);border-radius:14px;padding:10px;background:var(--panel)}.uhead{display:flex;justify-content:space-between;gap:8px;align-items:center}.urow{display:flex;gap:10px;margin:8px 0}.ubox{width:76px;height:76px;border:2px solid #aaa;display:flex;align-items:center;justify-content:center;flex:none;text-align:center;padding:2px}.ubar{background:#333;border-radius:6px;height:10px}.ubar i{display:block;height:10px;border-radius:6px;background:#e5534b}
 </style>
 </head>
 <body>
   <header>
-    <div class="brand">宗门市井录 <span style="font-size:12px;color:var(--muted);font-weight:400;">宗门经营 × 弟子 AI × 设施建设 · v15</span></div>
+    <div class="brand">宗门市井录 <span style="font-size:12px;color:var(--muted);font-weight:400;">宗门经营 × 弟子 AI × 设施建设 · v17</span></div>
     <div class="stats-bar">
       <div class="stat">时间: <strong id="ui-tick">0</strong></div>
       <div class="stat">宗门: <strong id="ui-sect-lv">Lv.1 草庐</strong></div>
@@ -274,18 +275,19 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
     // 高阶配方：同阶主材 + 1份上一阶材料
     function recipe(b,r) { const o = {}; let low; for (const [x,n] of Object.entries(RECIPE[b])) { if (TIERED(x)) { o[key(x,r)] = n; low = low || x; } else o[x] = n * (1 + r); } if (r) o[key(low,r-1)] = 1; return o; }
     const isMade = k => k !== "pill" && (MADE(baseOf(k)) || rankOf(k) > 0);
-    const power = k => [1,1.5,2,2.75,3.5][rankOf(k)] * QS[tier(k)-1];
+    const power = k => [1,1.1,1.2,1.3,1.4][rankOf(k)] * QS[tier(k)-1];
+    const gear = k => [1,4,16,64,256][rankOf(k)] * QS[tier(k)-1];
     const has = (d,b) => d.eq?.[b] ? power(d.eq[b]) : 0;
     // 数值框架：基础值随境界成长；丹药只加血/攻/防；装备、功法提供特殊属性；天赋走 d.pct 百分比
-    const FS = [1,2,4,8,16], FLAT = { hp:1, atk:1, def:1 };
-    const EQSTAT = { sword:{atk:3,crit:.03}, armor:{hp:20,def:2,critRes:.05}, amulet:{crit:.04}, boots:{dodge:.01,gather:.12}, crown:{cult:.12,critRes:.02}, dagger:{atk:2,pierce:.04}, robe:{hp:12,def:1,dodge:.03}, ring:{critDmg:.14}, bead:{critRes:.03,pierce:.02} };
+    const FS = [1,4,16,64,256], FLAT = { hp:1, atk:1, def:1 };
+    const EQSTAT = { sword:{atk:.9,crit:.022}, armor:{hp:6,def:.6,critRes:.037}, amulet:{crit:.03}, boots:{dodge:.008,gather:.12}, crown:{cult:.12,critRes:.015}, dagger:{atk:.6,pierce:.03}, robe:{hp:4,def:.3,dodge:.022}, ring:{critDmg:.105}, bead:{critRes:.022,pierce:.015} };
     const LABEL = { hp:"生命", atk:"攻击", def:"防御", crit:"暴击", critDmg:"暴伤", dodge:"闪避", critRes:"暴抗", pierce:"无视闪避", gather:"采集", cult:"修炼" };
     const eqVal = (k,st) => (EQSTAT[baseOf(k)]?.[st] || 0) * (FLAT[st] ? FS[rankOf(k)] * QS[tier(k)-1] : power(k));
     const PILLSTAT = { hp_pill:"hp", atk_pill:"atk", def_pill:"def" }, PV = { hp:1.5, atk:0.12, def:0.06 }, kindOfPill = k => k.replace(/_[23]$/,""), sameKind = (d,k) => (d.pills || []).filter(x => kindOfPill(x) === kindOfPill(k));
     const pillPow = k => FS[rankOf(k)] * QS[tier(k)-1];
     const statText = k => PILLSTAT[baseOf(k)] ? `永久${LABEL[PILLSTAT[baseOf(k)]]}+${+(PV[PILLSTAT[baseOf(k)]] * pillPow(k)).toFixed(1)}` : Object.keys(EQSTAT[baseOf(k)] || {}).map(st => `${LABEL[st]}+${FLAT[st] ? +eqVal(k,st).toFixed(1) : Math.round(eqVal(k,st)*100) + "%"}`).join(" ");
-    const bonus = (d,st) => Object.entries(d.eq || {}).reduce((a,[b,k]) => a + (k && d.dur?.[b]?.c !== 0 ? eqVal(k,st) * (1 + 0.08 * (d.plus?.[b] || 0)) : 0), 0) + art(d,st);
-    const flat = (d,st,base) => Math.round((base * (1 + (FS[d.realm] * (1 + 0.15 * d.sub) - 1) * APT[d.apt|0]) + bonus(d,st) + (d.pills || []).reduce((a,k) => a + (PILLSTAT[baseOf(k)] === st ? PV[st] * pillPow(k) : 0), 0)) * (1 + (d.pct?.[st] || 0)));
+    const bonus = (d,st) => Object.entries(d.eq || {}).reduce((a,[b,k]) => a + (k && d.dur?.[b]?.c !== 0 ? eqVal(k,st) * (1 + 0.03 * (d.plus?.[b] || 0)) : 0), 0) + art(d,st);
+    const flat = (d,st,base) => Math.round((base * FS[d.realm] * (1 + 0.25 * d.sub) * APT[d.apt|0] + bonus(d,st) + (d.pills || []).reduce((a,k) => a + (PILLSTAT[baseOf(k)] === st ? PV[st] * pillPow(k) : 0), 0)) * (1 + (d.pct?.[st] || 0)));
     const canTake = (d,k) => rankOf(k) <= d.realm && (sameKind(d,k).length < 10 || sameKind(d,k).some(x => tier(x) < tier(k)));
     function eatPill(d,k) { const l = [...(d.pills || [])]; const same = sameKind(d,k).sort((a,b) => tier(a) - tier(b)); if (same.length >= 10) l.splice(l.indexOf(same[0]), 1); d.pills = [...l, k]; hist(d, `服用${ITEMS[k].name}（${statText(k)}）`); }
     // 资质与天赋：天赋只做百分比（金色附带特殊效果），同类只取最高
@@ -295,11 +297,11 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
       "神力 atk20;金刚体 hp30 cut10;杀伐 atk15 hp10;丹心 alch12 dbl10;神匠胚子 qual8;福缘 drop20;一目十行 study50;纯净灵根 cult25;破境如饮水 brk10;商才 sale5",
       "先天剑体 atk30 firstCrit;不灭金身 hp40 revive;丹道圣手 alch15 pillMin;天工开物 forgeTime30 refund10;天命之子 drop25 bonusLoot;过目成诵 study100 extraArt;道心通明 cult40 noLoss;嗜血战魂 atk15 leech10;点石成金 gather30 upgrade5;传道者 cult20 mentor"
     ].flatMap((line,q) => line.split(";").map(x => { const [name,...e] = x.split(" "); return { name, q, eff:Object.fromEntries(e.map(t => { const [,k,v] = t.match(/^([a-zA-Z]+)(\d*)$/); return [k, v ? v/100 : 1]; })) }; }));
-    const TLABEL = { gather:"采集", herb:"灵草产量", ore:"矿石产量", timber:"灵木产量", stone:"青岩产量", hide:"兽皮产量", food:"灵膳产量", atk:"攻击", hp:"生命", cult:"修炼", meal:"饱食消耗-", tire:"体力消耗-", fee:"设施费-", alch:"炼丹成功", alchXp:"炼丹经验", forgeTime:"锻造时间-", forgeXp:"炼器经验", study:"研读(功法上线后生效)", rest:"住宿恢复", drop:"掉落", cut:"受伤-", brk:"突破成功", dbl:"双丹几率", refund:"返料几率", qual:"高品质几率", sale:"挂售免税" };
-    const SPECIAL = { firstCrit:"首击必暴", revive:"每战一次濒死回血30%", pillMin:"成丹至少中级", refund:"几率返还材料", bonusLoot:"猎妖胜利额外掉落", extraArt:"可多修一本功法(待开放)", noLoss:"突破失败不掉修为", leech:"击败敌人回血", upgrade:"几率采到高一阶", mentor:"每年点拨三名同门" };
+    const TLABEL = { gather:"采集", herb:"灵草产量", ore:"矿石产量", timber:"灵木产量", stone:"青岩产量", hide:"兽皮产量", food:"灵膳产量", atk:"攻击", hp:"生命", cult:"修炼", meal:"饱食消耗-", tire:"体力消耗-", fee:"设施费-", alch:"炼丹成功", alchXp:"炼丹经验", forgeTime:"锻造时间-", forgeXp:"炼器经验", study:"研读速度", rest:"住宿恢复", drop:"掉落", cut:"受伤-", brk:"突破成功", dbl:"双丹几率", refund:"返料几率", qual:"高品质几率", sale:"挂售免税" };
+    const SPECIAL = { firstCrit:"首击必暴", revive:"每战一次濒死回血30%", pillMin:"成丹至少中级", refund:"几率返还材料", bonusLoot:"猎妖胜利额外掉落", extraArt:"可多修一本功法", noLoss:"突破失败不掉修为", leech:"击败敌人回血", upgrade:"几率采到高一阶", mentor:"每年点拨三名同门" };
     const talText = t => Object.entries(t.eff).map(([k,v]) => SPECIAL[k] || `${TLABEL[k]}${/-$/.test(TLABEL[k]) ? "" : "+"}${Math.round(v*100)}%`).join("，");
     const T = (d,k) => Math.max(0, ...(d.talents || []).map(i => TAL[i]?.eff[k] || 0));
-    const APT = [0.9,1,1.15,1.3,1.5], APTNAME = ["凡资","黄资","玄资","地资","天资"];
+    const APT = [1,1.08,1.17,1.28,1.4], APTNAME = ["凡资","黄资","玄资","地资","天资"];
     const aptTag = d => `<span class="r${d.apt|0}">${APTNAME[d.apt|0]}</span>`, talTag = i => `<span class="r${TAL[i].q}">${TAL[i].name}</span>`;
     const roll = w => { let r = Math.random() * w.reduce((a,b) => a+b); return w.findIndex(x => (r -= x) < 0); };
     function gift(d, maxCount=5) {
@@ -326,7 +328,7 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
     function drawPopup() {
       const el = $dd(); if (!el.open) return; const d = state.disciples.find(x => x.id === selectedDiscipleId); if (!d) { el.close(); return; }
       const top = el.scrollTop;
-      el.innerHTML = `<div class="action-row"><button id="dd-close">关闭</button><button id="dd-fire">遣散弟子</button></div><p>资质 ${aptTag(d)}（突破成长×${APT[d.apt|0]}）</p>${(d.talents||[]).map(i => `<div class="hint">${talTag(i)}：${talText(TAL[i])}</div>`).join("")}${renderDiscipleDetail()}`;
+      el.innerHTML = `<div class="action-row"><button id="dd-close">关闭</button><button id="dd-fire">遣散弟子</button></div><p>资质 ${aptTag(d)}（基础属性×${APT[d.apt|0]}）</p>${(d.talents||[]).map(i => `<div class="hint">${talTag(i)}：${talText(TAL[i])}</div>`).join("")}${renderDiscipleDetail()}`;
       el.scrollTop = top;
       el.querySelector("#dd-close").onclick = () => el.close(); el.querySelector("#dd-fire").onclick = () => dismiss(d);
       el.querySelectorAll("[data-give],[data-off]").forEach(b => b.onclick = () => {
@@ -401,7 +403,9 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
       "玄冰剑典 crit12 critDmg25;幻影身法 dodge10 critRes8;破虚指 pierce14 crit5;丹火诀 alch8 alchXp20;百炼锤法 forgeTime10 qual4",
       "地煞刀经 crit16 critDmg40;不动明王 critRes22 dodge7;缩地步 dodge12 pierce14;九转丹经 alch12 dbl10;地火锻诀 forgeTime18 qual7",
       "诛仙剑 crit22 critDmg70 pierce15;游龙步 dodge18 crit10 pierce10;混元道体 critRes35 dodge8 critDmg30;神农丹典 alch18 dbl18 pillMin100;天工录 forgeTime30 qual12 refund10"
-    ].flatMap((row,r) => row.split(";").map((x,i) => { const [name,...e] = x.split(" "); return { name, r, craft:r >= 2 && i >= 3, eff:Object.fromEntries(e.map(t => { const [,k,v] = t.match(/^([a-zA-Z]+)(\d+)$/); return [k, v/100]; })) }; }));
+    ].flatMap((row,r) => row.split(";").map((x,i) => { const [name,...e] = x.split(" "); const craft = r >= 2 && i >= 3, eff = Object.fromEntries(e.map(t => { const [,k,v] = t.match(/^([a-zA-Z]+)(\d+)$/); return [k, v/100]; }));
+        if (!craft) { const c = [.32,.29,.26,.25,.21][r]; for (const [k,m] of [["crit",.6],["critDmg",2.5],["dodge",1/3],["critRes",1],["pierce",1]]) eff[k] = (eff[k] || 0) + c * m; }
+        return { name, r, craft, eff }; }));
     const BOOKPRICE = [300,1000,3500,12000,40000], STUDYFEE = [10,25,60,150,400];
     const artScore = (d,i) => (GONGFA[i].r + 1) * (d.arts?.[i] || 0);
     function activeArts(d) { const l = Object.keys(d.arts || {}).map(Number).filter(i => d.arts[i] > 0).sort((a,b) => artScore(d,b) - artScore(d,a)); return [...l.filter(i => !GONGFA[i].craft).slice(0, T(d,"extraArt") ? 2 : 1), ...l.filter(i => GONGFA[i].craft).slice(0,1)]; }
@@ -438,7 +442,7 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
         if (type === "repair" ? u.c >= 30 || u.m <= 20 : plus >= 10 || u.c < 30) continue;
         const mats = type === "repair" ? Object.entries(recipe(b,r)).map(([m,n]) => [m, Math.ceil(n * 0.3)]) : [[key("gem",r), 1]];
         if (!mats.every(([m,n]) => state.market[m].supply >= n)) continue;
-        const labor = type === "repair" ? 10 * FS[r] : 20 * FS[r] * (plus + 1), cost = Math.round(labor + mats.reduce((a,[m,n]) => a + state.market[m].price * n, 0));
+        const labor = type === "repair" ? 10 * 2 ** r : 20 * 2 ** r * (plus + 1), cost = Math.round(labor + mats.reduce((a,[m,n]) => a + state.market[m].price * n, 0));
         if (x.stones >= cost * (type === "repair" ? 1 : 2)) return { type, x, b, k, mats, cost };
       }
     }
@@ -475,8 +479,8 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
     }
     function fight(a,b) { const log = []; for (let i = 0; i < 20 && a.hp > 0 && b.hp > 0; i++) { strike(a,b,log); if (b.hp > 0) strike(b,a,log); } return { win:b.hp <= 0, log }; }
     const SLOT = { sword:"weapon", armor:"armor", amulet:"accessory", boots:"accessory", crown:"accessory", dagger:"weapon", robe:"armor", ring:"accessory", bead:"accessory" }, CAP = { weapon:1, armor:1, accessory:2 }, SLOTNAME = { weapon:"武器", armor:"护甲", accessory:"饰品" };
-    const worn = (d,slot) => Object.entries(d.eq || {}).filter(([b,k]) => k && SLOT[b] === slot).sort((x,y) => power(x[1]) - power(y[1]));
-    const canWear = (d,k) => { const b = baseOf(k), cur = d.eq?.[b], l = worn(d,SLOT[b]); if (rankOf(k) > d.realm) return false; return cur ? power(k) > power(cur) : l.length < CAP[SLOT[b]] || power(l[0][1]) < power(k); };
+    const worn = (d,slot) => Object.entries(d.eq || {}).filter(([b,k]) => k && SLOT[b] === slot).sort((x,y) => gear(x[1]) - gear(y[1]));
+    const canWear = (d,k) => { const b = baseOf(k), cur = d.eq?.[b], l = worn(d,SLOT[b]); if (rankOf(k) > d.realm) return false; return cur ? gear(k) > gear(cur) : l.length < CAP[SLOT[b]] || gear(l[0][1]) < gear(k); };
     const wear = (d,k) => { const b = baseOf(k), l = worn(d,SLOT[b]); let old = d.eq?.[b] || null; d.eq = { ...d.eq }; if (!old && l.length >= CAP[SLOT[b]]) { old = l[0][1]; d.eq[l[0][0]] = 0; } d.eq[b] = k; if (old && !pristine(d,baseOf(old))) { scrap(d,old); old = null; } reset(d,b); if (l.length) reset(d,l[0][0], d.eq[l[0][0]]); return old; };
     const lvOf = e => Math.min(19, Math.floor((Math.sqrt(1 + 0.4 * (e || 0)) - 1) / 2)), rankName = L => REALMS[Math.floor(L/4)] + SUB_REALMS[L%4];
     const successOf = (L,t) => clamp((0.5 + L * 0.03) * (0.7 + 0.3 * t), 0.2, 0.95), rare = L => Math.max(0, L - 4) * 0.03, fine = L => 0.05 + L * 0.03;
@@ -712,7 +716,7 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
       const sp = Object.keys(ITEMS).filter(k => PILLSTAT[baseOf(k)] && m[k].supply >= 1 && canTake(d,k) && d.stones >= m[k].price * 1.2).sort((a,b) => pillPow(b) - pillPow(a))[0];
       if (sp) { d.stones -= m[sp].price; take(sp,1,d.name); eatPill(d,sp); }
       const price = k => m[k].lots?.[0]?.p || m[k].price;
-      const want = Object.keys(ITEMS).filter(k => isEquip(k) && m[k].supply >= 1 && canWear(d,k) && d.stones >= price(k) * 1.3).sort((a,b) => power(b) - power(a))[0];
+      const want = Object.keys(ITEMS).filter(k => isEquip(k) && m[k].supply >= 1 && canWear(d,k) && d.stones >= price(k) * 1.3).sort((a,b) => gear(b) - gear(a))[0];
       if (want) { d.stones -= price(want); take(want,1,d.name); const old = wear(d,want); if (old) put(old,1,d.id); hist(d, `购入并装备${ITEMS[want].name}`); }
       d.hunger = clamp(d.hunger - (d.job === "rest_inn" ? 0.7 : 1.7) * (1 - T(d,"meal")), 0, 100);
       d.stamina = clamp(d.stamina - (d.job === "rest_inn" ? -4 : 4.5 * (1 - T(d,"tire"))), 0, 100);
@@ -954,6 +958,27 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
     }
     const kindOf = k => isEquip(k) ? "equip" : baseOf(k).endsWith("pill") ? "pill" : k === "food" ? "food" : "mat";
     const shown = k => (fRank < 0 || rankOf(k) === fRank) && (fKind === "all" || kindOf(k) === fKind) && (state.market[k].supply >= 0.05 || state.warehouse[k] >= 0.05 || (tier(k) === 1 && (fRank >= 0 || rankOf(k) === 0)));
+    let fsub = "inn", fpage = 0;
+    const UNIT = { inn:"客房", alchemy:"丹炉", qi:"静室", lib:"书案", forge:"锻炉" };
+    const pct = v => Math.round(v * 100) + "%", bar = v => `<div class="ubar"><i style="width:${pct(clamp(v,0,1))}"></i></div>`;
+    function unitCard(k,i,lv,who) {
+      const d = state.disciples.find(x => x.craft && x.craft.fac === k && x.craft.unit === i) || who.get(users[k][i]);
+      const n = lv - 1, f = FACILITIES[k];
+      const bonusText = { inn:`恢复体力${28+12*n} · 恢复生命${10*lv}%`, alchemy:`成丹率+${6*n}% · 双丹+${20*n}% · 耗时-${8*n}% · 高品+${5*n}%`, forge:`耗时-${15*n}% · 高品+${5*n}%`, qi:`修炼效率+${35*n}%`, lib:`研读速度+${25*n}%` }[k];
+      let info = "空闲中";
+      if (d) {
+        const c = d.craft && d.craft.fac === k && d.craft.unit === i ? d.craft : null;
+        if (c) {
+          const forge = k === "forge", L = lvOf(forge ? d.forgeExp : d.alchemyExp), time = (1 - (forge ? 0.15 : 0.08) * n) * (1 - (forge ? G(d,"forgeTime") : 0));
+          const ok = clamp(successOf(L, d.talent[forge ? "ore" : "pill"]) + (forge ? 0 : 0.06 * n + G(d,"alch")), 0, 1);
+          info = `正在炼制：${tag(c.key)}<br>${forge ? "炼器" : "炼丹"}等级：${rankName(L)}<br>效率：${pct(1 / Math.max(0.1,time))} · 成功率：${pct(ok)}<br>${forge ? "" : `出丹：1颗（双丹${pct(Math.min(1, 0.2 * n + G(d,"dbl")))}）<br>`}进度：${c.total - c.left}/${c.total}旬${bar((c.total - c.left) / c.total)}`;
+        } else if (k === "inn") info = `住宿休整中<br>体力：${Math.round(d.stamina)}/100${bar(d.stamina / 100)}`;
+        else if (k === "qi") info = `静修中 · ${REALMS[d.realm]}${SUB_REALMS[d.sub]}<br>每旬修为 +${(d.lastCultRate || 0).toFixed(1)}${bar(d.exp / d.expNeed)}`;
+        else if (k === "lib") { const b = d.reading, g = GONGFA[b]; info = g ? `研读：<span class="r${g.r}">《${g.name}》</span><br>${d.arts?.[b] || 0}/10层${bar((d.prog || 0) / ((g.r + 1) * 3 + (d.arts?.[b] || 0)))}` : escapeHTML(d.note || ""); }
+        else info = escapeHTML(d.note || "");
+      }
+      return `<div class="unit"><div class="uhead"><b class="r${n}">${RANKS[n]}${UNIT[k]} · ${i+1}号</b><button data-up="${k}:${i}" ${lv >= 5 ? "disabled" : ""}>${lv >= 5 ? "满级" : "升级 " + money(upCost(k,lv))}</button></div><div style="color:#4ec95a">${bonusText}</div><div class="hint">使用价格：${money(feeOf(k,lv))}${k === "lib" ? "（另按层收租）" : ""}</div><div class="urow"><div class="ubox">${d ? `<span class="r${d.apt|0}">${escapeHTML(d.name)}</span>` : "空"}</div><div>${info}</div></div>${lv < 5 ? `<div class="hint">升级需 ${upMats(k,lv).map(([x,q]) => `${tag(x)}×${q}（有${Math.floor(state.warehouse[x] || 0)}）`).join("、")} <button data-stock="${k}:${i}">一键补齐</button></div>` : ""}</div>`;
+    }
     function renderWorkspace(){
       const root=document.querySelector('.workspace');
       const vals=[...root.querySelectorAll('input[type=number]')].map(e=>[e.id,e.value]);
@@ -991,7 +1016,10 @@ dialog#md,dialog#dd{width:min(720px,94vw);max-height:86vh;overflow:auto;backgrou
       tv.innerHTML=`<div class="card"><h2>酒馆（人口 ${state.disciples.length}/${lv.cap}）</h2><div class="action-row"><button id="tv-new" ${state.treasury<REFRESH?"disabled":""}>换一批（${money(REFRESH)}）</button></div><div class="disciple-grid">${state.tavern.map((d,i)=>`<div class="disciple-card"><b>${escapeHTML(d.name)}</b> ${aptTag(d)} <span class="pill">${escapeHTML(personaObj(d.persona).label)}</span>${d.talents.map(t=>`<div class="hint">${talTag(t)}：${talText(TAL[t])}</div>`).join("")}<button class="primary" data-hire="${i}">招募 ${money(priceOf(d))}</button></div>`).join("")||'<p class="hint">这批人已招完。</p>'}</div></div>`;
       tv.querySelector("#tv-new").onclick=()=>{if(state.treasury<REFRESH)return;state.treasury-=REFRESH;newCandidates();saveGame();render();};
       tv.querySelectorAll("[data-hire]").forEach(b=>b.onclick=()=>hire(+b.dataset.hire));
-      ind.innerHTML=`<div class="card"><h2>宗门产业与设施建设</h2><p class="hint">先在市场收购建筑材料，材料进入宗门仓库；满足材料和钱要求后即可建造。未建成的设施不会提供服务。</p><div class="mini-grid">${Object.entries(state.warehouse).filter(([k,v])=>v>=0.05).map(([k,v])=>`<div class="kpi">${tag(k)}<div class="v">${Number(v).toFixed(1)}</div></div>`).join('')}</div></div><div class="two-col">${Object.entries(FACILITIES).map(([k,f])=>`<div class="facility"><h3>${f.name}（${state.facilities[k].length}座）</h3><div class="status">${f.desc.split("每8旬")[0]}</div><div class="hint">建造：${money(f.cost)}、${Object.entries(f.materials).map(([x,n])=>tag(x)+' × '+n).join('、')} <button data-stock="${k}:-1">补齐建造材料</button></div><details ${det("f-"+k)}><summary>使用详情与升级</summary>${(opened.has("f-"+k)?state.facilities[k]:[]).map((lv,i)=>{const w=state.disciples.find(x=>x.craft&&x.craft.fac===k&&x.craft.unit===i);return `<div class="hint">${i+1}号 ${lv}级 · 使用费${money(feeOf(k,lv))} · ${w?`${escapeHTML(w.name)} 正在制作 ${tag(w.craft.key)}（${w.craft.total-w.craft.left}/${w.craft.total}旬）`:escapeHTML(users[k][i]?users[k][i]+(k==="alchemy"||k==="forge"?" 本旬出炉":""):"空闲")} <button data-up="${k}:${i}" ${lv>=5?"disabled":""}>${lv>=5?"满级":"升级 "+money(upCost(k,lv))}</button>${lv<5?`<div>需 ${upMats(k,lv).map(([x,n])=>tag(x)+"×"+n+"（有"+Math.floor(state.warehouse[x]||0)+"）").join("、")} <button data-stock="${k}:${i}">一键补齐</button></div>`:""}</div>`;}).join("")||"尚未建造"}</details><div class="action-row"><button class="primary" data-build="${k}">修建一座</button><button data-bulk="${k}">建10座</button></div></div>`).join('')}</div><div class="card"><h2>功法典籍（已收 ${state.books.length}/25）</h2><p class="hint">先建藏经阁，再购入典籍。弟子按境界研读，数值为满十层。</p>${RANKS.map((n,r)=>`<details ${det("art-"+r)}><summary class="r${r}">${n}功法</summary>${GONGFA.map((g,i)=>g.r!==r?"":`<div class="action-row"><span class="r${r}">《${g.name}》</span><span class="hint">${g.craft?"生产":"战斗"}·${artText(g)}</span><button data-book="${i}" ${state.books.includes(i)||state.treasury<BOOKPRICE[r]?"disabled":""}>${state.books.includes(i)?"已收藏":money(BOOKPRICE[r])}</button></div>`).join("")}</details>`).join("")}</div><div class="card"><h2>装备图谱</h2>${Object.keys(RECIPE).map(b=>`<details ${det("r-"+b)}><summary>${ITEMS[b].name.replace("下品","")}系列</summary>${RANKS.map((n,r)=>`<p class="hint"><span class="r${r}">${n} ${ITEMS[key(b,r)].name.replace("下品","")}</span>：${Object.entries(recipe(b,r)).map(([x,c])=>ITEMS[x].name+"×"+c).join("、")}${EQUIPS[b]||PILLSTAT[b]?"｜"+statText(key(b,r)):""}</p>`).join("")}</details>`).join("")}</div>`;
+      const f=FACILITIES[fsub], list=state.facilities[fsub], pages=Math.max(1,Math.ceil(list.length/20)), who=new Map(state.disciples.map(d=>[d.name,d])); fpage=Math.min(fpage,pages-1);
+      ind.innerHTML=`<div class="action-row chips">${Object.entries(FACILITIES).map(([k,x])=>`<button data-fsub="${k}" class="${fsub===k?"on":""}">${x.name} ${state.facilities[k].length}</button>`).join("")}</div><div class="card"><h2>${f.name}（使用中 ${list.filter((_,i)=>users[fsub][i]).length}/${list.length}）</h2><div class="hint">${f.desc.split("每8旬")[0]}</div><div class="hint">建造：${money(f.cost)}、${Object.entries(f.materials).map(([x,n])=>tag(x)+'×'+n).join('、')}</div><div class="action-row"><button class="primary" data-build="${fsub}">修建一座</button><button data-bulk="${fsub}">建10座</button><button data-stock="${fsub}:-1">补齐建材</button></div></div><div class="unit-grid">${list.slice(fpage*20,fpage*20+20).map((lv,n)=>unitCard(fsub,fpage*20+n,lv,who)).join("")||'<p class="hint">尚未建造</p>'}</div>${pages>1?`<div class="action-row"><button data-fpage="-1" ${fpage?"":"disabled"}>上一页</button><span class="hint">第${fpage+1}/${pages}页</span><button data-fpage="1" ${fpage<pages-1?"":"disabled"}>下一页</button></div>`:""}${fsub==="lib"?`<div class="card"><h2>功法典籍（已收 ${state.books.length}/25）</h2><p class="hint">先建藏经阁，再购入典籍。弟子按境界研读，数值为满十层。</p>${RANKS.map((n,r)=>`<details ${det("art-"+r)}><summary class="r${r}">${n}功法</summary>${GONGFA.map((g,i)=>g.r!==r?"":`<div class="action-row"><span class="r${r}">《${g.name}》</span><span class="hint">${g.craft?"生产":"战斗"}·${artText(g)}</span><button data-book="${i}" ${state.books.includes(i)||state.treasury<BOOKPRICE[r]?"disabled":""}>${state.books.includes(i)?"已收藏":money(BOOKPRICE[r])}</button></div>`).join("")}</details>`).join("")}</div>`:""}${fsub==="forge"||fsub==="alchemy"?`<div class="card"><h2>${fsub==="forge"?"装备图谱":"丹方"}</h2>${Object.keys(RECIPE).filter(b=>fsub==="forge"?EQUIPS[b]:!EQUIPS[b]).map(b=>`<details ${det("r-"+b)}><summary>${ITEMS[b].name.replace("下品","")}系列</summary>${RANKS.map((n,r)=>`<p class="hint"><span class="r${r}">${n} ${ITEMS[key(b,r)].name.replace("下品","")}</span>：${Object.entries(recipe(b,r)).map(([x,c])=>ITEMS[x].name+"×"+c).join("、")}${EQUIPS[b]||PILLSTAT[b]?"｜"+statText(key(b,r)):""}</p>`).join("")}</details>`).join("")}</div>`:""}<details ${det("wh")}><summary>宗门仓库</summary><div class="mini-grid">${Object.entries(state.warehouse).filter(([k,v])=>v>=0.05).map(([k,v])=>`<div class="kpi">${tag(k)}<div class="v">${Number(v).toFixed(1)}</div></div>`).join('')}</div></details>`;
+      ind.querySelectorAll('[data-fsub]').forEach(b=>b.onclick=()=>{fsub=b.dataset.fsub;fpage=0;renderWorkspace();});
+      ind.querySelectorAll('[data-fpage]').forEach(b=>b.onclick=()=>{fpage+=+b.dataset.fpage;renderWorkspace();});
       ind.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{const i=+b.dataset.book,c=BOOKPRICE[GONGFA[i].r];if(state.books.includes(i)||state.treasury<c)return;state.treasury-=c;state.books.push(i);addLog('good',`购入功法《${GONGFA[i].name}》。`);saveGame();render();});
       ind.querySelectorAll('[data-bulk]').forEach(b=>b.onclick=()=>{const k=b.dataset.bulk;for(let i=0;i<10;i++){const n=state.facilities[k].length;buildFacility(k);if(state.facilities[k].length===n)break;}render();});
       ind.querySelectorAll('[data-stock]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.stock.split(':');restock(+i<0?Object.entries(FACILITIES[k].materials):upMats(k,state.facilities[k][+i]));});
