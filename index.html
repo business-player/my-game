@@ -177,7 +177,7 @@ dialog#start,dialog#msg,dialog#item,dialog#md,dialog#dd{width:min(720px,94vw);ma
 </head>
 <body>
   <header>
-    <div class="brand"><span id="ui-name">一宗烟火</span> <span style="font-size:12px;color:var(--muted);font-weight:400;" id="ui-sub">v1.7</span></div>
+    <div class="brand"><span id="ui-name">一宗烟火</span> <span style="font-size:12px;color:var(--muted);font-weight:400;" id="ui-sub">v1.9</span></div>
     <div class="stats-bar">
       <div class="stat">时间: <strong id="ui-tick">0</strong></div>
       <div class="stat">宗门: <strong id="ui-sect-lv">Lv.1 草庐</strong></div>
@@ -656,7 +656,7 @@ dialog#start,dialog#msg,dialog#item,dialog#md,dialog#dd{width:min(720px,94vw);ma
       st.sectName = cleanName(raw.sectName); st.masterName = cleanName(raw.masterName);
       const a = raw.auto || {}; st.tv = clamp(raw.tv|0, 0, 3); st.freeUsed = clamp(raw.freeUsed|0, 0, 10);
       st.auto = { apt:clamp(a.apt ?? 3, 0, 4)|0, n:clamp(a.n|0, 0, 5), q:clamp(a.q ?? 2, 0, 4)|0, paid:!!a.paid, budget:Math.max(0, +(a.budget ?? 1) || 0) };
-      st.qiFee = clamp(+raw.qiFee || 0, 0, 60); st.src = { ...raw.src }; st.tutDone = !!raw.tutDone; st.ordersDone = +raw.ordersDone || 0; st.hired = !!raw.hired; st.alchFee = clamp(+raw.alchFee || 0, 0, 60); st.forgeFee = clamp(+raw.forgeFee || 0, 0, 60);
+      st.qiFee = clamp(+raw.qiFee || 0, 0, 60); st.src = { ...raw.src }; st.task = clamp(raw.task|0, 0, 3); st.taskSeen = raw.taskSeen ?? -1; st.tutDone = !!raw.tutDone; st.ordersDone = +raw.ordersDone || 0; st.hired = !!raw.hired; st.alchFee = clamp(+raw.alchFee || 0, 0, 60); st.forgeFee = clamp(+raw.forgeFee || 0, 0, 60);
       st.ofRank = { ...raw.ofRank }; st.ofKind = { ...raw.ofKind };
       for (const d of st.disciples) { d.dur = Object.fromEntries(Object.entries(d.dur || {}).filter(([b,u]) => EQUIPS[b] && Number.isFinite(u?.c + u?.m))); d.plus = Object.fromEntries(Object.entries(d.plus || {}).filter(([b]) => EQUIPS[b]).map(([b,n]) => [b, clamp(n|0,0,10)])); }
       st.clears = DUNGEONS.map((n,i) => Math.max(0, +raw.clears?.[i] || 0)); st.dlog = Array.isArray(raw.dlog) ? raw.dlog.slice(0,12).map(String) : [];
@@ -747,7 +747,7 @@ dialog#start,dialog#msg,dialog#item,dialog#md,dialog#dd{width:min(720px,94vw);ma
         nextDiscipleId,
         tick: 0,
         sectLv: 1,
-        treasury: 1200,
+        treasury: 2000,
         taxRate: 0.08,
         innFee: 14,
         tv: 0,
@@ -1162,7 +1162,7 @@ dialog#start,dialog#msg,dialog#item,dialog#md,dialog#dd{width:min(720px,94vw);ma
       ["dungeon",'.top-nav [data-tab="dungeon"]',"弟子自行组队闯秘境，带回材料。二级宗门起还能找到功法。"],
       ["sect",'#tab-upgrade',"升二级需要 4金和 8 名炼气以上弟子，可解锁藏经阁和 2 倍速。"],
       ["settings",'#btn-save',"存档只在本浏览器里，记得常来设置页导出。祝你这一宗烟火兴旺。"]];
-    function showTut(i) {
+    function showTut(i) { guide = -1;
       const box = document.getElementById("tut"), css = document.getElementById("tut-style");
       if (i < 0 || i >= TUT.length) { tutStep = -1; box.style.display = "none"; css.textContent = ""; state.tutDone = true; saveGame(); setTab("sect"); return; }
       const [tab,sel,text] = TUT[i]; tutStep = i; if (tab === "market") esub = "trade"; setTab(tab); renderWorkspace();
@@ -1171,10 +1171,53 @@ dialog#start,dialog#msg,dialog#item,dialog#md,dialog#dd{width:min(720px,94vw);ma
       box.querySelector("#tut-skip").onclick = () => showTut(-1); box.querySelector("#tut-next").onclick = () => showTut(i+1);
       document.querySelector(sel)?.scrollIntoView?.({ block:"center" });
     }
-    const TASKS = [["完成一笔外贸订单",() => state.ordersDone > 0], ["建一座静室",() => state.facilities.qi.length > 0], ["在酒馆招募一名弟子",() => state.hired],
-      ["升级任意一座设施",() => Object.values(state.facilities).some(a => a.some(l => l > 1))], ["一名弟子达到炼气期",() => state.disciples.some(d => d.realm > 0)],
-      ["弟子通关一次秘境",() => state.clears.some(n => n > 0)], ["宗门升到二级",() => state.sectLv >= 2]];
-    const taskCard = () => state.sectLv >= 2 ? "" : `<div class="card"><h2>入门任务（${TASKS.filter(t => t[1]()).length}/${TASKS.length}）</h2>${TASKS.map(([n,done]) => `<div class="hint">${done() ? "✅" : "▫️"} ${n}</div>`).join("")}</div>`;
+    // 入门任务：逐个进行，“去完成”按当前界面一步步指引
+    const keeps = item => state.buys.some(b => b.keep && b.item === item && b.qty >= 20);
+    const TASKS = [
+      { name:"去酒馆招一个人", done:() => state.hired || state.disciples.length >= SECT_LEVELS[state.sectLv-1].cap },
+      { name:"挂青岩、灵木各20个的持续收购单", done:() => keeps("stone") && keeps("timber") },
+      { name:"修建一个静室", done:() => state.facilities.qi.length > 0 },
+      { name:"自由经营，把宗门升到二级", done:() => state.sectLv >= 2, free:true }];
+    const taskCard = () => { if (state.sectLv >= 2) return ""; const i = state.task || 0, t = TASKS[i]; return `<div class="card"><h2>入门任务 ${i+1}/${TASKS.length}</h2><div class="action-row"><span>${t.name}</span>${t.free ? "" : '<button class="primary" data-go>去完成</button>'}</div></div>`; };
+    let guide = -1, guideKey = "";
+    function guideStep() {
+      const nav = (tab,name) => [`.top-nav [data-tab="${tab}"]`,`点“${name}”。`];
+      if (guide === 0) return activeTab !== "tavern" ? nav("tavern","酒馆") : ['#tab-tavern [data-hire]',"挑一个买得起的弟子，点他的“招募”。钱不够就等一等。"];
+      if (guide === 1) {
+        if (activeTab !== "market") return nav("market","经济");
+        if (esub !== "buy") return ['[data-esub="buy"]',"点“收购”。"];
+        const item = keeps("stone") ? "timber" : "stone", name = ITEMS[item].name;
+        if (bRank !== 0 || bKind !== "mat") return ['[data-brank="0"],[data-bkind="mat"]',"依次选“凡品”和“材料”。"];
+        if (buyItem !== item) return [`[data-bitem="${item}"]`,`点选“${name}”。`];
+        const qty = document.getElementById("buy-qty"); if (qty && qty.value === "100") qty.value = "20";
+        if (!buyKeep) return ['#buy-keep',"勾选“持续补货”。"];
+        return ['#buy-add',`${name}数量保持 20，点“挂收购单”。`];
+      }
+      if (activeTab !== "industry") return nav("industry","产业");
+      if (fsub !== "qi") return ['[data-fsub="qi"]',"点“静室”。"];
+      const f = FACILITIES.qi;
+      if (Object.entries(f.materials).some(([x,n]) => (state.warehouse[x] || 0) < n)) return ['[data-stock="qi:-1"]',"建材还不够：点“补齐建材”，或等收购单送货入库。"];
+      return ['[data-build="qi"]', state.treasury < f.cost ? `国库还差 ${money(f.cost - state.treasury)}，等税收和使用费攒够，再点“修建一座”。` : "点“修建一座”。"];
+    }
+    function endGuide() { guide = -1; guideKey = ""; if (tutStep < 0) { document.getElementById("tut").style.display = "none"; document.getElementById("tut-style").textContent = ""; } }
+    function updateGuide() {
+      if (guide < 0) return; if (tutStep >= 0 || guide !== state.task || state.sectLv >= 2) return endGuide();
+      const [sel,text] = guideStep(), box = document.getElementById("tut"); if (sel + text === guideKey) return; guideKey = sel + text;
+      document.getElementById("tut-style").textContent = `${sel}{outline:3px solid #e6bd3a!important;outline-offset:2px}`;
+      box.style.display = ""; box.innerHTML = `<div>${text}</div><div class="action-row"><span class="hint">任务：${TASKS[guide].name}</span><button id="guide-off">关闭指引</button></div>`;
+      box.querySelector("#guide-off").onclick = endGuide; document.querySelector(sel)?.scrollIntoView?.({ block:"center" });
+    }
+    function startGuide() { guide = state.task || 0; guideKey = ""; updateGuide(); }
+    function checkTask() {
+      if (!state.sectName || state.sectLv >= 2 || tutStep >= 0 || document.getElementById("start").open) return;
+      state.task = state.task || 0; let finished = "";
+      while (state.task < TASKS.length - 1 && TASKS[state.task].done()) { finished = TASKS[state.task].name; state.task++; }
+      const el = document.getElementById("msg"); if (state.taskSeen === state.task || el.open) return;
+      const t = TASKS[state.task]; state.taskSeen = state.task; endGuide(); saveGame();
+      el.innerHTML = `${finished ? `<p>✅ 任务完成：${finished}</p>` : ""}<h3>入门任务 ${state.task+1}/${TASKS.length}</h3><p>${t.name}</p><div class="action-row" style="justify-content:flex-end"><button id="task-later">${t.free ? "知道了" : "稍后"}</button>${t.free ? "" : '<button class="primary" id="task-go">去完成</button>'}</div>`;
+      el.querySelector("#task-later").onclick = () => el.close(); (el.querySelector("#task-go") || {}).onclick = () => { el.close(); startGuide(); };
+      el.showModal(); renderWorkspace();
+    }
     function openStart() {
       const el = document.getElementById("start"); step = state.tick > 0 ? 1 : 0; draft = null; sName = mName = "";
       el.oncancel = e => e.preventDefault(); el.showModal(); drawStart();
@@ -1204,7 +1247,7 @@ dialog#start,dialog#msg,dialog#item,dialog#md,dialog#dd{width:min(720px,94vw);ma
     function render() {
       if (!state.sectName && !document.getElementById("start").open) openStart();
       document.getElementById("ui-name").textContent = state.sectName || "一宗烟火";
-      document.getElementById("ui-sub").textContent = (state.masterName ? "宗主 " + state.masterName + " · " : "") + "v1.7";
+      document.getElementById("ui-sub").textContent = (state.masterName ? "宗主 " + state.masterName + " · " : "") + "v1.9";
       const lv = SECT_LEVELS[state.sectLv - 1], $ = id => document.getElementById(id);
       $("ui-tick").textContent = dateText(state.tick);
       $("ui-sect-lv").textContent = `Lv.${lv.lv} ${lv.name}`;
@@ -1321,7 +1364,8 @@ dialog#start,dialog#msg,dialog#item,dialog#md,dialog#dd{width:min(720px,94vw);ma
         openItem(k, a.closest("#dd") ? byId(selectedDiscipleId)?.src?.[k] : a.closest(".kpi") ? state.src?.[k] : null);
       });
       // 点弹窗外的区域关闭（开局界面除外）
-      setInterval(autoStep, 1000);
+      setInterval(autoStep, 1000); setInterval(() => { checkTask(); updateGuide(); }, 500);
+      document.addEventListener("click", e => { if (e.target.closest?.("[data-go]")) startGuide(); });
       for (const id of ["dd","md","io","item","msg"]) { const el = document.getElementById(id); el.addEventListener("click", e => { if (e.target !== el) return; const r = el.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) el.close(); }); }
     }
     function initSettings() {
